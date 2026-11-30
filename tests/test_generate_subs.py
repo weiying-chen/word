@@ -7,6 +7,7 @@ from docx import Document
 from docx.enum.text import WD_COLOR_INDEX
 from docx.shared import Inches, Pt
 from lxml import etree
+from PIL import Image
 
 from docx_utils import add_hyperlink
 import generate_subs
@@ -55,6 +56,18 @@ def _write_png(path: Path) -> None:
             "0000000049454E44AE426082"
         )
     )
+
+
+def _embedded_image_sizes(path: Path) -> list[tuple[int, int]]:
+    sizes = []
+    with zipfile.ZipFile(path) as zf:
+        media = sorted(
+            name for name in zf.namelist() if name.startswith("word/media/")
+        )
+        for name in media:
+            with Image.open(zf.open(name)) as image:
+                sizes.append(image.size)
+    return sizes
 
 
 def _write_formatted_source_docx(path: Path) -> None:
@@ -1966,3 +1979,57 @@ def test_generate_subs_does_not_highlight_parenthesized_translation_without_xxx_
     assert all(r.font.highlight_color is None for r in p1.runs if r.text)
     assert all(r.font.highlight_color is None for r in p2.runs if r.text)
     assert all(r.font.highlight_color is None for r in p3.runs if r.text)
+
+
+def test_generate_subs_center_crops_thumbnail_to_16_by_9_without_changing_source(
+    tmp_path: Path,
+) -> None:
+    template_path = tmp_path / "template.docx"
+    source_docx = tmp_path / "source.docx"
+    input_path = tmp_path / "input.txt"
+    output_path = tmp_path / "output.docx"
+    image_path = tmp_path / "thumbnail.png"
+
+    _write_docx(template_path, ["選圖：", "{{THUMBNAIL}}"])
+    _write_source_docx(source_docx)
+    Image.new("RGB", (1536, 1024), "white").save(image_path)
+    original = image_path.read_bytes()
+    input_path.write_text(
+        f"THUMBNAIL: {image_path.name}\n",
+        encoding="utf-8",
+    )
+
+    generate_subs.generate_subs(template_path, source_docx, input_path, output_path)
+
+    assert _embedded_image_sizes(output_path) == [(1536, 864)]
+    assert image_path.read_bytes() == original
+
+
+def test_generate_subs_center_crops_every_thumbnail_to_16_by_9(
+    tmp_path: Path,
+) -> None:
+    template_path = tmp_path / "template.docx"
+    source_docx = tmp_path / "source.docx"
+    input_path = tmp_path / "input.txt"
+    output_path = tmp_path / "output.docx"
+    first_path = tmp_path / "first.png"
+    second_path = tmp_path / "second.png"
+
+    _write_docx(template_path, ["選圖：", "{{THUMBNAIL}}"])
+    _write_source_docx(source_docx)
+    Image.new("RGB", (1536, 1024), "white").save(first_path)
+    Image.new("RGB", (1670, 942), "white").save(second_path)
+    input_path.write_text(
+        "\n".join(
+            [
+                f"THUMBNAIL: {first_path.name}",
+                f"THUMBNAIL: {second_path.name}",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    generate_subs.generate_subs(template_path, source_docx, input_path, output_path)
+
+    assert _embedded_image_sizes(output_path) == [(1536, 864), (1664, 936)]

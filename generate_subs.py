@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from copy import deepcopy
+from io import BytesIO
 import re
 import unicodedata
 import warnings
@@ -19,6 +20,7 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Pt
 from docx.text.paragraph import Paragraph
+from PIL import Image, ImageOps
 
 from docx_utils import (
     add_hyperlink,
@@ -85,6 +87,8 @@ SECTION_LABELS = {
 }
 DEFAULT_THUMBNAIL_CREDIT = "Image created with ChatGPT."
 THUMBNAIL_CREDIT_MARKER = "*"
+THUMBNAIL_RATIO_WIDTH = 16
+THUMBNAIL_RATIO_HEIGHT = 9
 
 
 def _parse_thumbnail_value(raw_value: str) -> tuple[str, bool]:
@@ -96,6 +100,33 @@ def _parse_thumbnail_value(raw_value: str) -> tuple[str, bool]:
         text = text[: -len(f" {THUMBNAIL_CREDIT_MARKER}")].rstrip()
         has_credit = True
     return text, has_credit
+
+
+def _thumbnail_for_embedding(path: Path) -> str | BytesIO:
+    """Return an exact 16:9 thumbnail without modifying the source image."""
+    with Image.open(path) as source:
+        image = ImageOps.exif_transpose(source)
+        width, height = image.size
+        if width * THUMBNAIL_RATIO_HEIGHT == height * THUMBNAIL_RATIO_WIDTH:
+            return str(path)
+
+        scale = min(
+            width // THUMBNAIL_RATIO_WIDTH,
+            height // THUMBNAIL_RATIO_HEIGHT,
+        )
+        if scale <= 0:
+            # Tiny fixtures/placeholders cannot produce a meaningful 16:9 crop.
+            return str(path)
+
+        crop_width = THUMBNAIL_RATIO_WIDTH * scale
+        crop_height = THUMBNAIL_RATIO_HEIGHT * scale
+        left = (width - crop_width) // 2
+        top = (height - crop_height) // 2
+        cropped = image.crop((left, top, left + crop_width, top + crop_height))
+        stream = BytesIO()
+        cropped.save(stream, format="PNG")
+        stream.seek(0)
+        return stream
 
 
 def normalize_input_text(text: str) -> str:
@@ -899,7 +930,10 @@ def generate_subs(
                         image_paragraph = paragraph
                     _reset_thumbnail_paragraph(image_paragraph)
                     run = image_paragraph.add_run()
-                    run.add_picture(str(thumbnail_paths[0]), width=metrics["usable_width"])
+                    run.add_picture(
+                        _thumbnail_for_embedding(thumbnail_paths[0]),
+                        width=metrics["usable_width"],
+                    )
 
                     current = image_paragraph
                     if credit_flags and credit_flags[0]:
@@ -925,7 +959,8 @@ def generate_subs(
                         _reset_thumbnail_paragraph(image_paragraph)
                         image_run = image_paragraph.add_run()
                         image_run.add_picture(
-                            str(thumbnail_path), width=metrics["usable_width"]
+                            _thumbnail_for_embedding(thumbnail_path),
+                            width=metrics["usable_width"],
                         )
                         current = image_paragraph
 
