@@ -531,7 +531,7 @@ def fill_previous_work_table(doc: Document, tasks: list[dict]) -> None:
             item_lines.append(f"長度:{length_text}")
         work_text = _format_work_minutes(_task_value(task, "workMinutes"))
         if work_text:
-            item_lines.append(f"實際作業時間:{work_text}")
+            item_lines.append(f"實際作業時間: {work_text}")
         _set_cell_lines(table.cell(row_idx, 1), [line for line in item_lines if line])
         _set_cell_lines(
             table.cell(row_idx, 2),
@@ -763,7 +763,7 @@ def fill_regular_translation_table(doc: Document, tasks: list[dict]) -> None:
             item_lines.append(f"長度:{length_text}")
         work_text = _format_work_minutes(_task_value(task, "workMinutes"))
         if work_text:
-            item_lines.append(f"實際作業時間:{work_text}")
+            item_lines.append(f"實際作業時間: {work_text}")
         _set_cell_lines(table.cell(row_idx, 1), [line for line in item_lines if line])
 
         _set_cell_lines(
@@ -803,7 +803,7 @@ def fill_temp_work_table(doc: Document, tasks: list[dict]) -> None:
             item_lines.append(f"長度:{length_text}")
         work_text = _format_work_minutes(_task_value(item, "workMinutes"))
         if work_text:
-            item_lines.append(f"實際作業時間:{work_text}")
+            item_lines.append(f"實際作業時間: {work_text}")
         _set_cell_lines(table.cell(row_idx, 1), [line for line in item_lines if line])
         _set_cell_lines(
             table.cell(row_idx, 2),

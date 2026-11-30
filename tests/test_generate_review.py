@@ -136,6 +136,30 @@ def test_generate_review_renders_header_fields_from_sources(tmp_path: Path) -> N
     assert all(run.font.size == Pt(REVIEW_TEXT_SIZE_PT) for run in goal_label_runs)
 
 
+def test_generate_review_spaces_work_time_after_colon(tmp_path: Path) -> None:
+    template_path = tmp_path / "review_template.docx"
+    tasks_json = tmp_path / "tasks.json"
+    output_path = tmp_path / "review_output.docx"
+
+    _write_review_template(template_path)
+    tasks_json.write_text(
+        json.dumps(
+            [
+                _stage_task(
+                    "Current task",
+                    start_at="2026-11-01T00:00:00Z",
+                    work_minutes=30,
+                )
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    generate_review.generate_review(template_path, output_path, tasks_json)
+
+    assert "實際作業時間: 30分" in Document(output_path).tables[0].cell(1, 1).text
+
+
 def test_resolve_template_path_accepts_relative_repo_template() -> None:
     resolved = generate_review.resolve_template_path(Path("templates/review_template.docx"))
     assert resolved.exists()
@@ -219,7 +243,7 @@ def test_generate_review_populates_regular_translation_rows(tmp_path: Path) -> N
     out_doc = Document(output_path)
     table = out_doc.tables[0]
     assert table.cell(1, 0).text.strip() == "5/8"
-    assert table.cell(1, 1).text.strip() == "1.\n回眸(中翻英)\n長度:3分30秒\n實際作業時間:4時"
+    assert table.cell(1, 1).text.strip() == "1.\n回眸(中翻英)\n長度:3分30秒\n實際作業時間: 4時"
     assert table.cell(1, 2).text.strip() == "• This is a note"
 
 
@@ -258,8 +282,8 @@ def test_generate_review_inserts_rows_for_multiple_tasks(tmp_path: Path) -> None
 
     out_doc = Document(output_path)
     table = out_doc.tables[0]
-    assert table.cell(1, 1).text.strip() == "1.\nA\n長度:2分\n實際作業時間:1時"
-    assert table.cell(2, 1).text.strip() == "2.\nB\n長度:3分\n實際作業時間:2時"
+    assert table.cell(1, 1).text.strip() == "1.\nA\n長度:2分\n實際作業時間: 1時"
+    assert table.cell(2, 1).text.strip() == "2.\nB\n長度:3分\n實際作業時間: 2時"
     assert table.cell(3, 0).text.strip() == "日期"
     assert table.cell(3, 1).text.strip() == "臨時工作"
 
@@ -384,9 +408,9 @@ def test_generate_review_supports_top_level_tasks_list_with_new_field_names(
     assert out_doc.paragraphs[2].text == "2026年5月"
     table = out_doc.tables[0]
     assert table.cell(1, 0).text.strip() == "5/1"
-    assert table.cell(1, 1).text.strip() == "1.\nA\n長度:3分30秒\n實際作業時間:1時"
+    assert table.cell(1, 1).text.strip() == "1.\nA\n長度:3分30秒\n實際作業時間: 1時"
     assert table.cell(2, 0).text.strip() == "5/2"
-    assert table.cell(2, 1).text.strip() == "2.\nB\n實際作業時間:2時"
+    assert table.cell(2, 1).text.strip() == "2.\nB\n實際作業時間: 2時"
 
 
 def test_generate_review_uses_notes_for_editor_feedback(tmp_path: Path) -> None:
@@ -470,9 +494,9 @@ def test_generate_review_populates_temp_work_from_posts_and_news_children(
     table = out_doc.tables[0]
     # After removing 字幕審稿 section: row 2 is 臨時工作 header, row 3 is first temp work row
     assert table.cell(3, 0).text.strip() == "5/18"
-    assert table.cell(3, 1).text.strip() == "1.\nPOST A\nFB小編文\n長度:2分\n實際作業時間:50分"
+    assert table.cell(3, 1).text.strip() == "1.\nPOST A\nFB小編文\n長度:2分\n實際作業時間: 50分"
     assert table.cell(4, 0).text.strip() == "5/18"
-    assert table.cell(4, 1).text.strip() == "2.\nNEWS B\n英文新聞\n實際作業時間:40分"
+    assert table.cell(4, 1).text.strip() == "2.\nNEWS B\n英文新聞\n實際作業時間: 40分"
 
 
 def test_generate_review_groups_posts_before_news_in_temp_work(
@@ -531,10 +555,10 @@ def test_generate_review_groups_posts_before_news_in_temp_work(
 
     out_doc = Document(output_path)
     table = out_doc.tables[0]
-    assert table.cell(3, 1).text.strip() == "1.\nPOST A\nFB小編文\n長度:2分\n實際作業時間:50分"
-    assert table.cell(4, 1).text.strip() == "2.\nPOST B\nFB小編文\n長度:1分30秒\n實際作業時間:45分"
-    assert table.cell(5, 1).text.strip() == "3.\nNEWS A\n英文新聞\n實際作業時間:40分"
-    assert table.cell(6, 1).text.strip() == "4.\nNEWS B\n英文新聞\n長度:3分\n實際作業時間:30分"
+    assert table.cell(3, 1).text.strip() == "1.\nPOST A\nFB小編文\n長度:2分\n實際作業時間: 50分"
+    assert table.cell(4, 1).text.strip() == "2.\nPOST B\nFB小編文\n長度:1分30秒\n實際作業時間: 45分"
+    assert table.cell(5, 1).text.strip() == "3.\nNEWS A\n英文新聞\n實際作業時間: 40分"
+    assert table.cell(6, 1).text.strip() == "4.\nNEWS B\n英文新聞\n長度:3分\n實際作業時間: 30分"
 
 
 def test_generate_review_removes_subtitle_review_summary_block(tmp_path: Path) -> None:
@@ -1040,10 +1064,10 @@ def test_generate_review_reads_dates_metrics_and_types_from_stages(
     assert out_doc.paragraphs[2].text == "2026年5月"
     table = out_doc.tables[0]
     assert table.cell(1, 0).text.strip() == "5/20"
-    assert table.cell(1, 1).text.strip() == "1.\nMain task\n長度:9分\n實際作業時間:7時12分"
+    assert table.cell(1, 1).text.strip() == "1.\nMain task\n長度:9分\n實際作業時間: 7時12分"
     assert table.cell(1, 2).text.strip() == "• note one"
     assert table.cell(3, 0).text.strip() == "5/25"
-    assert table.cell(3, 1).text.strip() == "1.\nPost child\nFB小編文\n長度:2分\n實際作業時間:50分"
+    assert table.cell(3, 1).text.strip() == "1.\nPost child\nFB小編文\n長度:2分\n實際作業時間: 50分"
     assert table.cell(3, 2).text.strip() == "• post note"
     summary_text = _find_summary_text(table)
     assert "長度:2時30分" in summary_text
@@ -1130,10 +1154,10 @@ def test_generate_review_supports_top_level_content_seconds_and_stage_extensions
     assert out_doc.paragraphs[2].text == "2026年5月"
     table = out_doc.tables[0]
     assert table.cell(1, 0).text.strip() == "5/20"
-    assert table.cell(1, 1).text.strip() == "1.\nMain task\n長度:9分\n實際作業時間:7時12分"
+    assert table.cell(1, 1).text.strip() == "1.\nMain task\n長度:9分\n實際作業時間: 7時12分"
     assert table.cell(1, 2).text.strip() == "• note one"
     assert table.cell(3, 0).text.strip() == "5/25"
-    assert table.cell(3, 1).text.strip() == "1.\nPost child\nFB小編文\n長度:2分\n實際作業時間:50分"
+    assert table.cell(3, 1).text.strip() == "1.\nPost child\nFB小編文\n長度:2分\n實際作業時間: 50分"
     assert table.cell(3, 2).text.strip() == "• post note"
     summary_text = _find_summary_text(table)
     assert "長度:2時30分" in summary_text
@@ -1229,7 +1253,7 @@ def test_generate_review_splits_current_and_previous_month_subs_and_total(
     table = out_doc.tables[0]
     assert out_doc.paragraphs[2].text == "2026年6月"
     assert table.cell(1, 0).text.strip() == "6/3"
-    assert table.cell(1, 1).text.strip() == "1.\nCurrent month task\n長度:20分\n實際作業時間:4時"
+    assert table.cell(1, 1).text.strip() == "1.\nCurrent month task\n長度:20分\n實際作業時間: 4時"
     summary_text = ""
     previous_row_idx = None
     for idx, row in enumerate(table.rows):
@@ -1244,7 +1268,7 @@ def test_generate_review_splits_current_and_previous_month_subs_and_total(
     assert table.cell(previous_row_idx + 2, 0).text.strip() == "5/28"
     assert (
         table.cell(previous_row_idx + 2, 1).text.strip()
-        == "1.\nPrevious month task\n長度:10分\n實際作業時間:2時"
+        == "1.\nPrevious month task\n長度:10分\n實際作業時間: 2時"
     )
     assert table.cell(previous_row_idx + 2, 2).text.strip() == "• old note"
 
@@ -1332,7 +1356,7 @@ def test_generate_review_splits_months_using_created_at_when_start_at_missing(
 
     assert "2026年6月" in [p.text for p in out_doc.paragraphs]
     assert table.cell(1, 0).text.strip() == "6/3"
-    assert table.cell(1, 1).text.strip() == "1.\nCurrent month task\n長度:20分\n實際作業時間:4時"
+    assert table.cell(1, 1).text.strip() == "1.\nCurrent month task\n長度:20分\n實際作業時間: 4時"
 
     previous_row_idx = None
     for idx, row in enumerate(table.rows):
@@ -1344,7 +1368,7 @@ def test_generate_review_splits_months_using_created_at_when_start_at_missing(
     assert table.cell(previous_row_idx + 2, 0).text.strip() == "5/28"
     assert (
         table.cell(previous_row_idx + 2, 1).text.strip()
-        == "1.\nPrevious month task\n長度:10分\n實際作業時間:2時"
+        == "1.\nPrevious month task\n長度:10分\n實際作業時間: 2時"
     )
 
 
@@ -1522,8 +1546,8 @@ def test_generate_review_ignores_previous_month_extensions_for_temp_work_and_new
 
     out_doc = Document(output_path)
     table = out_doc.tables[0]
-    assert table.cell(3, 1).text.strip() == "1.\nCurrent post\nFB小編文\n長度:2分\n實際作業時間:50分"
-    assert table.cell(4, 1).text.strip() == "2.\nCurrent news\n英文新聞\n長度:3分\n實際作業時間:30分"
+    assert table.cell(3, 1).text.strip() == "1.\nCurrent post\nFB小編文\n長度:2分\n實際作業時間: 50分"
+    assert table.cell(4, 1).text.strip() == "2.\nCurrent news\n英文新聞\n長度:3分\n實際作業時間: 30分"
     previous_row_idx = None
     for idx, row in enumerate(table.rows):
         if row.cells[0].text.strip() == "之前工作紀錄":
